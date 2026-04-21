@@ -1,0 +1,25 @@
+# Web framework
+Django==5.2
+djangorestframework==3.15.2
+
+# Database driver (psycopg3 — recommended for PostgreSQL 16)
+psycopg[binary]>=3.2,<4
+
+# Configuration
+django-environ==0.11.2
+
+# Async tasks
+celery>=5.4,<6
+
+# Cache / Message broker (Python client + Django backend)
+redis>=5.2,<6
+django-redis>=5.4,<6
+
+# Static files (production)
+whitenoise>=6.8,<7
+
+# WSGI server (production)
+gunicorn>=23,<24
+
+# Imágenes (logos de organización)
+Pillow>=11,<12

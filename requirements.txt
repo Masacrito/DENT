@@ -1,0 +1,74 @@
+amqp==5.3.1
+    # via kombu
+asgiref==3.11.1
+    # via django
+billiard==4.2.4
+    # via celery
+celery==5.6.3
+    # via -r requirements.in
+click==8.3.2
+    # via
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
+click-didyoumean==0.3.1
+    # via celery
+click-plugins==1.1.1.2
+    # via celery
+click-repl==0.3.0
+    # via celery
+django==5.2
+    # via
+    #   -r requirements.in
+    #   django-redis
+    #   djangorestframework
+django-environ==0.11.2
+    # via -r requirements.in
+django-redis==5.4.0
+    # via -r requirements.in
+djangorestframework==3.15.2
+    # via -r requirements.in
+gunicorn==23.0.0
+    # via -r requirements.in
+kombu==5.6.2
+    # via celery
+packaging==26.1
+    # via
+    #   gunicorn
+    #   kombu
+pillow==11.3.0
+    # via -r requirements.in
+prompt-toolkit==3.0.52
+    # via click-repl
+psycopg==3.3.3
+    # via -r requirements.in
+psycopg-binary==3.3.3
+    # via psycopg
+pyjwt==2.12.1
+    # via redis
+python-dateutil==2.9.0.post0
+    # via celery
+redis==5.3.1
+    # via
+    #   -r requirements.in
+    #   django-redis
+six==1.17.0
+    # via python-dateutil
+sqlparse==0.5.5
+    # via django
+typing-extensions==4.15.0
+    # via psycopg
+tzdata==2026.1
+    # via kombu
+tzlocal==5.3.1
+    # via celery
+vine==5.1.0
+    # via
+    #   amqp
+    #   celery
+    #   kombu
+wcwidth==0.6.0
+    # via prompt-toolkit
+whitenoise==6.12.0
+    # via -r requirements.in

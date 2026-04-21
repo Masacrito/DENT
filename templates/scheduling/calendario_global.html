@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda global — DENT{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-semibold text-gray-900">Agenda global</h1>
+    <p class="text-sm text-gray-500 mt-0.5">Todas las sucursales</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'scheduling:calendario' %}"
+       class="px-4 py-2 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+      Vista por sucursal
+    </a>
+    <a href="{% url 'scheduling:cita_create' %}"
+       class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">
+      + Nueva cita
+    </a>
+  </div>
+</div>
+
+<!-- Leyenda de sucursales -->
+<div class="flex flex-wrap gap-3 mb-4">
+  {% for s in sucursales %}
+  <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+    <input type="checkbox" class="sucursal-toggle rounded border-gray-300"
+           data-sucursal="{{ s.pk }}" checked>
+    <span>{{ s.nombre }}</span>
+  </label>
+  {% endfor %}
+</div>
+
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+  <div id="calendar"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+function getCsrfToken() {
+  return document.cookie.split('; ')
+    .find(row => row.startsWith('csrftoken='))
+    ?.split('=')[1] ?? '';
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const eventosUrl = '{% url "scheduling:cita_eventos" %}';
+
+  // Fuente de eventos por cada sucursal (FullCalendar puede manejar múltiples fuentes)
+  const sucursales = [
+    {% for s in sucursales %}
+    { id: {{ s.pk }}, nombre: '{{ s.nombre|escapejs }}' },
+    {% endfor %}
+  ];
+
+  const calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    locale: 'es',
+    initialView: 'timeGridWeek',
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,timeGridDay',
+    },
+    slotMinTime: '07:00:00',
+    slotMaxTime: '21:00:00',
+    nowIndicator: true,
+    editable: true,
+    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+
+    // Una fuente de eventos sin filtro de sucursal — devuelve todas
+    events: {
+      url: eventosUrl,
+      failure: () => alert('Error al cargar las citas.'),
+    },
+
+    eventDrop: function (info) {
+      fetch(`/agenda/citas/${info.event.id}/mover/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({ start: info.event.startStr, end: info.event.endStr }),
+      }).then(res => {
+        if (!res.ok) { info.revert(); }
+      }).catch(() => info.revert());
+    },
+
+    eventClick: info => { window.location.href = info.event.extendedProps.edit_url; },
+
+    eventDidMount: function (info) {
+      const props = info.event.extendedProps;
+      info.el.title = `${props.sucursal} — ${props.estado}`;
+    },
+  });
+
+  calendar.render();
+});
+</script>
+{% endblock %}

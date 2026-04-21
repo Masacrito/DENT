@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Pacientes — DENT{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-semibold text-gray-900">Pacientes</h1>
+  <a href="{% url 'clients:cliente_create' %}"
+     class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">
+    + Nuevo paciente
+  </a>
+</div>
+
+<div class="mb-4">
+  <input
+    type="search"
+    name="q"
+    value="{{ request.GET.q }}"
+    placeholder="Buscar por nombre, apellidos, teléfono o email…"
+    hx-get="{% url 'clients:cliente_list' %}"
+    hx-trigger="keyup changed delay:300ms, search"
+    hx-target="#cliente-table"
+    hx-swap="innerHTML"
+    class="w-full max-w-md rounded-md border border-gray-300 px-4 py-2 text-sm shadow-sm
+           focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+  >
+</div>
+
+<div id="cliente-table">
+  {% include "clients/_cliente_table.html" %}
+</div>
+{% endblock %}

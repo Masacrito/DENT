@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — DENT{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-semibold text-gray-900 mb-6">Dashboard</h1>
+
+{# ── Tarjetas de resumen ─────────────────────────────────────────────────── #}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+
+  {# Citas hoy (suma) #}
+  {% with total_hoy=citas_hoy|length %}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Citas hoy</p>
+    <p class="mt-2 text-3xl font-bold text-red-600">
+      {% with suma=0 %}
+        {% for item in citas_hoy %}{{ forloop.counter0|add:item.total }}{% empty %}0{% endfor %}
+      {% endwith %}
+    </p>
+    <p class="text-xs text-gray-400 mt-1">en todas las sucursales</p>
+  </div>
+  {% endwith %}
+
+  {# Nuevos pacientes esta semana #}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Pacientes nuevos</p>
+    <p class="mt-2 text-3xl font-bold text-red-600">{{ nuevos_pacientes }}</p>
+    <p class="text-xs text-gray-400 mt-1">esta semana</p>
+  </div>
+
+  {# Citas esta semana #}
+  {% with total_semana=0 %}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Citas esta semana</p>
+    <p class="mt-2 text-3xl font-bold text-red-600" id="kpi-semana">—</p>
+    <p class="text-xs text-gray-400 mt-1">calculado en gráfica</p>
+  </div>
+  {% endwith %}
+
+  {# Top profesional del mes #}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Top profesional (mes)</p>
+    {% if top_profesionales %}
+      <p class="mt-2 text-base font-semibold text-gray-800 truncate">{{ top_profesionales.0.profesional }}</p>
+      <p class="text-xs text-gray-400 mt-1">{{ top_profesionales.0.total }} citas</p>
+    {% else %}
+      <p class="mt-2 text-sm text-gray-400">Sin datos</p>
+    {% endif %}
+  </div>
+
+</div>
+
+{# ── Gráficas: fila superior ─────────────────────────────────────────────── #}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+  {# Barras: citas hoy por sucursal #}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <h2 class="text-sm font-medium text-gray-700 mb-4">Citas hoy por sucursal</h2>
+    <div class="relative h-56">
+      <canvas id="chartBarHoy"></canvas>
+    </div>
+  </div>
+
+  {# Dona: distribución de estados esta semana #}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <h2 class="text-sm font-medium text-gray-700 mb-4">Estados de citas esta semana</h2>
+    <div class="relative h-56 flex items-center justify-center">
+      <canvas id="chartDonutEstados"></canvas>
+    </div>
+  </div>
+
+</div>
+
+{# ── Gráfica de línea: evolución 14 días ─────────────────────────────────── #}
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6">
+  <h2 class="text-sm font-medium text-gray-700 mb-4">Evolución de citas — últimos 14 días</h2>
+  <div class="relative h-64">
+    <canvas id="chartLineEvolucion"></canvas>
+  </div>
+</div>
+
+{# ── Gráficas: histograma por hora + barras horizontales profesionales ──────── #}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+  {# Histograma: citas por franja horaria esta semana #}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <h2 class="text-sm font-medium text-gray-700 mb-4">Citas por hora — esta semana</h2>
+    <div class="relative h-56">
+      <canvas id="chartHistoHora"></canvas>
+    </div>
+  </div>
+
+  {# Barras horizontales: top profesionales del mes #}
+  {% if top_profesionales %}
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+    <h2 class="text-sm font-medium text-gray-700 mb-4">Top profesionales del mes</h2>
+    <div class="relative h-56">
+      <canvas id="chartBarProfesionales"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+{# ── Línea: completadas vs canceladas — últimos 14 días ───────────────────── #}
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6">
+  <h2 class="text-sm font-medium text-gray-700 mb-4">Completadas vs Canceladas — últimos 14 días</h2>
+  <div class="relative h-64">
+    <canvas id="chartLineEstados"></canvas>
+  </div>
+</div>
+
+{# ── Chart.js ─────────────────────────────────────────────────────────────── #}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+// Paleta base en rojo
+const ROJO   = 'rgb(220, 38, 38)';   // red-600
+const ROJO_A = 'rgba(220, 38, 38, 0.15)';
+const ROJOS  = [
+  'rgb(220, 38, 38)',   // red-600
+  'rgb(239, 68, 68)',   // red-500
+  'rgb(248, 113, 113)', // red-400
+  'rgb(252, 165, 165)', // red-300
+  'rgb(254, 202, 202)', // red-200
+  'rgb(185, 28, 28)',   // red-700
+  'rgb(153, 27, 27)',   // red-800
+];
+
+// ── 1. Barras: citas hoy por sucursal ──────────────────────────────────────
+const datosHoy = {{ citas_hoy|safe }};
+new Chart(document.getElementById('chartBarHoy'), {
+  type: 'bar',
+  data: {
+    labels: datosHoy.map(d => d.sucursal),
+    datasets: [{
+      label: 'Citas hoy',
+      data: datosHoy.map(d => d.total),
+      backgroundColor: ROJOS.slice(0, datosHoy.length),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+
+// ── 2. Dona: estados esta semana ────────────────────────────────────────────
+const datosEstados = {{ estados_semana|safe }};
+const totalSemana  = datosEstados.reduce((s, d) => s + d.total, 0);
+document.getElementById('kpi-semana').textContent = totalSemana;
+
+new Chart(document.getElementById('chartDonutEstados'), {
+  type: 'doughnut',
+  data: {
+    labels: datosEstados.map(d => d.label),
+    datasets: [{
+      data: datosEstados.map(d => d.total),
+      backgroundColor: ROJOS.slice(0, datosEstados.length),
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'right', labels: { boxWidth: 12, font: { size: 12 } } }
+    },
+    cutout: '60%',
+  }
+});
+
+// ── 3. Línea: evolución 14 días ─────────────────────────────────────────────
+const datos14d = {{ evolucion_14d|safe }};
+new Chart(document.getElementById('chartLineEvolucion'), {
+  type: 'line',
+  data: {
+    labels: datos14d.map(d => {
+      const [y, m, dia] = d.fecha.split('-');
+      return `${dia}/${m}`;
+    }),
+    datasets: [{
+      label: 'Citas',
+      data: datos14d.map(d => d.total),
+      fill: true,
+      backgroundColor: ROJO_A,
+      borderColor: ROJO,
+      borderWidth: 2,
+      tension: 0.35,
+      pointRadius: 4,
+      pointBackgroundColor: ROJO,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+
+// ── 4. Histograma: citas por franja horaria esta semana ──────────────────────
+const datosHora = {{ citas_por_hora|safe }};
+new Chart(document.getElementById('chartHistoHora'), {
+  type: 'bar',
+  data: {
+    labels: datosHora.map(d => d.label),
+    datasets: [{
+      label: 'Citas',
+      data: datosHora.map(d => d.total),
+      backgroundColor: ROJO_A.replace('0.15', '0.7'),
+      borderColor: ROJO,
+      borderWidth: 1,
+      borderRadius: 3,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+
+// ── 5. Barras horizontales: top profesionales del mes ────────────────────────
+const datosProfesionales = {{ top_profesionales|safe }};
+if (datosProfesionales.length) {
+  new Chart(document.getElementById('chartBarProfesionales'), {
+    type: 'bar',
+    data: {
+      labels: datosProfesionales.map(d => d.profesional),
+      datasets: [{
+        label: 'Citas este mes',
+        data: datosProfesionales.map(d => d.total),
+        backgroundColor: ROJOS.slice(0, datosProfesionales.length),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+}
+
+// ── 6. Línea doble: completadas vs canceladas — últimos 14 días ──────────────
+const datosEstados = {{ evolucion_estados|safe }};
+new Chart(document.getElementById('chartLineEstados'), {
+  type: 'line',
+  data: {
+    labels: datosEstados.fechas,
+    datasets: [
+      {
+        label: 'Completadas',
+        data: datosEstados.completadas,
+        fill: false,
+        borderColor: ROJO,
+        backgroundColor: ROJO,
+        borderWidth: 2,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: ROJO,
+      },
+      {
+        label: 'Canceladas',
+        data: datosEstados.canceladas,
+        fill: false,
+        borderColor: 'rgb(156, 163, 175)',
+        backgroundColor: 'rgb(156, 163, 175)',
+        borderWidth: 2,
+        borderDash: [5, 4],
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: 'rgb(156, 163, 175)',
+      },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12 } } }
+    },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+</script>
+{% endblock %}

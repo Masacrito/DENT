@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda — DENT{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div class="flex items-center gap-4">
+    <h1 class="text-2xl font-semibold text-gray-900">Agenda</h1>
+
+    {% if sucursales.count > 1 %}
+    <form method="get" class="flex items-center gap-2">
+      <select name="sucursal" onchange="this.form.submit()"
+              class="rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+        {% for s in sucursales %}
+          <option value="{{ s.pk }}" {% if s == sucursal_activa %}selected{% endif %}>
+            {{ s.nombre }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+    {% elif sucursal_activa %}
+      <span class="text-sm text-gray-500">{{ sucursal_activa.nombre }}</span>
+    {% endif %}
+  </div>
+
+  <div class="flex gap-2">
+    {% if request.user.usuario_sucursales.all|length > 0 %}
+      <a href="{% url 'scheduling:calendario_global' %}"
+         class="px-4 py-2 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+        Vista global
+      </a>
+    {% endif %}
+    <a href="{% url 'scheduling:cita_create' %}"
+       class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">
+      + Nueva cita
+    </a>
+  </div>
+</div>
+
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+  <div id="calendar"></div>
+</div>
+
+<!-- Leyenda de estados -->
+<div class="flex flex-wrap gap-4 mt-4 text-xs text-gray-600">
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Programada</span>
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Confirmada</span>
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> En curso</span>
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-gray-400 inline-block"></span> Completada</span>
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Cancelada</span>
+  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-gray-300 inline-block"></span> No asistió</span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+function getCsrfToken() {
+  return document.cookie.split('; ')
+    .find(row => row.startsWith('csrftoken='))
+    ?.split('=')[1] ?? '';
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const sucursalId = '{{ sucursal_activa.pk|default:"" }}';
+  const eventosUrl = '{% url "scheduling:cita_eventos" %}';
+
+  const calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    locale: 'es',
+    initialView: 'timeGridWeek',
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,timeGridDay',
+    },
+    slotMinTime: '07:00:00',
+    slotMaxTime: '21:00:00',
+    businessHours: {
+      daysOfWeek: [1, 2, 3, 4, 5, 6],
+      startTime: '08:00',
+      endTime: '20:00',
+    },
+    nowIndicator: true,
+    editable: true,
+    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+
+    events: {
+      url: eventosUrl,
+      extraParams: () => ({ sucursal: sucursalId }),
+      failure: () => alert('Error al cargar las citas.'),
+    },
+
+    // Drag and drop: mover cita
+    eventDrop: function (info) {
+      const url = `/agenda/citas/${info.event.id}/mover/`;
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify({ start: info.event.startStr, end: info.event.endStr }),
+      })
+        .then(res => {
+          if (!res.ok) {
+            info.revert();
+            res.json().then(data => {
+              alert('No se pudo reagendar:\n' + JSON.stringify(data.error));
+            });
+          }
+        })
+        .catch(() => { info.revert(); alert('Error de red al reagendar.'); });
+    },
+
+    // Clic en evento: ir a editar
+    eventClick: function (info) {
+      window.location.href = info.event.extendedProps.edit_url;
+    },
+
+    // Tooltip al hacer hover
+    eventDidMount: function (info) {
+      const props = info.event.extendedProps;
+      info.el.title = `${props.estado}${props.motivo ? ' — ' + props.motivo : ''}`;
+    },
+  });
+
+  calendar.render();
+});
+</script>
+{% endblock %}

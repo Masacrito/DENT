@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Editar paciente{% else %}Nuevo paciente{% endif %} — DENT{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  <h1 class="text-2xl font-semibold text-gray-900 mb-6">
+    {% if form.instance.pk %}Editar paciente{% else %}Nuevo paciente{% endif %}
+  </h1>
+
+  <form method="post" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+      {{ form.non_field_errors }}
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-2 gap-4">
+      {% for field in form %}
+      <div {% if field.name == 'direccion' or field.name == 'notas' %}class="col-span-2"{% endif %}>
+        <label for="{{ field.id_for_label }}"
+               class="block text-sm font-medium text-gray-700 mb-1">
+          {{ field.label }}
+          {% if field.field.required %}
+            <span class="text-red-500">*</span>
+          {% endif %}
+        </label>
+        {{ field }}
+        {% if field.errors %}
+          <p class="mt-1 text-xs text-red-600">{{ field.errors.0 }}</p>
+        {% endif %}
+        {% if field.help_text %}
+          <p class="mt-1 text-xs text-gray-500">{{ field.help_text }}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="flex gap-3 pt-2 border-t border-gray-100">
+      <button type="submit"
+              class="bg-red-600 text-white px-5 py-2 rounded-md text-sm font-medium hover:bg-red-700">
+        Guardar
+      </button>
+      <a href="{% if form.instance.pk %}{% url 'clients:cliente_detail' form.instance.pk %}{% else %}{% url 'clients:cliente_list' %}{% endif %}"
+         class="px-5 py-2 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+        Cancelar
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}
